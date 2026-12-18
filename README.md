@@ -1,4 +1,4 @@
-# SET B — ESE Question Paper SSED (AI316B)
+# SET B ΓÇö ESE Question Paper SSED (AI316B)
 
 ## Task: Deployment of Fullstack Applications in Kubernetes
 
@@ -57,7 +57,7 @@ The supplied starter application contains:
 
 Your task is to containerize the application and deploy it on Kubernetes.
 
-### Part A — Docker Containerization (10 Marks)
+### Part A ΓÇö Docker Containerization (10 Marks)
 
 1. Review the supplied Angular and Spring Boot source code.
 2. Create or optimize Dockerfiles for the Angular frontend and Spring Boot backend.
@@ -66,7 +66,7 @@ Your task is to containerize the application and deploy it on Kubernetes.
 5. Push both images to Docker Hub or another accessible registry.
 6. Configure the backend's MySQL connection using environment variables.
 
-### Part B — Kubernetes Deployment (30 Marks)
+### Part B ΓÇö Kubernetes Deployment (30 Marks)
 
 Create and apply Kubernetes manifests to deploy the application.
 
@@ -125,7 +125,7 @@ The Online Food Ordering System has been deployed successfully. The company want
 
 Continue working with the **same Online Food Ordering deployment from Q1**. Do not create a different application.
 
-### Part A — Application Metrics and Prometheus (20 Marks)
+### Part A ΓÇö Application Metrics and Prometheus (20 Marks)
 
 1. Verify that the Spring Boot application exposes Prometheus-compatible metrics at `/actuator/prometheus`.
 2. Ensure Spring Boot Actuator and the Micrometer Prometheus registry are enabled.
@@ -133,12 +133,12 @@ Continue working with the **same Online Food Ordering deployment from Q1**. Do n
 4. Verify that the backend scrape target is `UP`.
 5. Execute and explain these PromQL queries. The metric names below are standard Micrometer HTTP server metric names; adapt them only if the deployed instrumentation differs.
 
-**Query 1 — HTTP request rate**
+**Query 1 ΓÇö HTTP request rate**
 ```promql
 sum(rate(http_server_requests_seconds_count[5m]))
 ```
 
-**Query 2 — 95th percentile HTTP response latency**
+**Query 2 ΓÇö 95th percentile HTTP response latency**
 ```promql
 histogram_quantile(
   0.95,
@@ -148,12 +148,12 @@ histogram_quantile(
 )
 ```
 
-**Query 3 — HTTP 5xx response rate**
+**Query 3 ΓÇö HTTP 5xx response rate**
 ```promql
 sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
 ```
 
-### Part B — Grafana Dashboard (15 Marks)
+### Part B ΓÇö Grafana Dashboard (15 Marks)
 
 Connect Grafana to Prometheus and create a dashboard named **Food Ordering Application Performance**.
 
@@ -166,7 +166,7 @@ Include the following panels:
 
 For each panel, provide a meaningful title, correct query, and suitable visualization.
 
-### Part C — Alerting (10 Marks)
+### Part C ΓÇö Alerting (10 Marks)
 
 Create one Grafana alert rule:
 
@@ -175,7 +175,7 @@ Create one Grafana alert rule:
 - Configure an alert evaluation interval and a meaningful rule name.
 - Demonstrate the alert rule using a controlled test condition or simulated metric if necessary. External email delivery is not required.
 
-### Part D — Verification and Documentation (5 Marks)
+### Part D ΓÇö Verification and Documentation (5 Marks)
 
 1. Demonstrate the Prometheus target status.
 2. Demonstrate all dashboard panels with collected data.
@@ -207,17 +207,6 @@ Create one Grafana alert rule:
 | **Total** | **50** |
 
 ---
-
-## Examiner Notes
-
-1. Students may use `kube-prometheus-stack` or manually deployed Prometheus and Grafana.
-2. Prometheus must be able to reach the Spring Boot metrics endpoint through a Kubernetes Service or another documented in-cluster target.
-3. Micrometer metric names and labels may vary with application versions and configuration. Accept equivalent working PromQL queries when students document the metrics exposed by their application.
-4. Pod readiness metrics may require kube-state-metrics. If it is not available in the examination cluster, assess the application metrics panels and allow students to document the missing cluster-level exporter.
-5. HPA is not required in this Set B paper.
-6. Use the cluster's default StorageClass for PVC provisioning where available. If dynamic provisioning is unavailable, assess the PVC manifest and documented storage limitation fairly.
-7. Award marks for working, verifiable configurations rather than the mere presence of YAML files.
-
 
 ---
 
