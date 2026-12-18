@@ -217,3 +217,173 @@ Create one Grafana alert rule:
 5. HPA is not required in this Set B paper.
 6. Use the cluster's default StorageClass for PVC provisioning where available. If dynamic provisioning is unavailable, assess the PVC manifest and documented storage limitation fairly.
 7. Award marks for working, verifiable configurations rather than the mere presence of YAML files.
+
+
+---
+
+# Implementation Report - Deepak Joshi
+
+## Architecture
+Angular frontend, Nginx, Spring Boot backend, MySQL, Kubernetes, Prometheus and Grafana.
+
+## Docker Images
+
+- deepakjoshi9612/food-ordering-frontend:1.0.0
+- deepakjoshi9612/food-ordering-backend:1.0.0
+
+Both images were built using multi-stage Dockerfiles and pushed to Docker Hub.
+
+Build commands:
+
+    docker build -t deepakjoshi9612/food-ordering-frontend:1.0.0 ./frontend
+    docker build -t deepakjoshi9612/food-ordering-backend:1.0.0 ./backend
+    docker push deepakjoshi9612/food-ordering-frontend:1.0.0
+    docker push deepakjoshi9612/food-ordering-backend:1.0.0
+
+## Kubernetes Deployment
+
+    minikube start -p food-ordering --driver=docker --cpus=2 --memory=3072
+    kubectl config use-context food-ordering
+    kubectl apply -f k8s/00-namespace.yaml
+    kubectl apply -f k8s/01-configmap.yaml
+
+Render the Secret template securely before applying it:
+
+    $User = "food"
+    $Password = [guid]::NewGuid().ToString("N")
+    $RootPassword = [guid]::NewGuid().ToString("N")
+    $Secret = Get-Content k8s/02-secret.yaml -Raw
+    $Secret = $Secret.Replace('${MYSQL_USER}', $User)
+    $Secret = $Secret.Replace('${MYSQL_PASSWORD}', $Password)
+    $Secret = $Secret.Replace('${MYSQL_ROOT_PASSWORD}', $RootPassword)
+    $Secret | kubectl apply -f -
+
+Reuse the original credentials when using an existing database PVC.
+Never commit actual credentials.
+
+    kubectl apply -f k8s/03-database-pvc.yaml
+    kubectl apply -f k8s/04-database.yaml
+    kubectl rollout status deployment/mysql -n food-ordering
+    kubectl apply -f k8s/05-backend.yaml
+    kubectl rollout status deployment/backend -n food-ordering
+    kubectl apply -f k8s/06-frontend.yaml
+    kubectl apply -f k8s/07-ingress.yaml
+    kubectl rollout status deployment/frontend -n food-ordering
+
+Namespace: food-ordering
+
+Configured ConfigMap, Secret, persistent storage, ClusterIP services,
+NodePort frontend service, CPU/memory limits and health probes.
+
+## Prometheus and Grafana Deployment
+
+    docker pull prom/prometheus:v3.5.0
+    minikube image load prom/prometheus:v3.5.0 -p food-ordering
+    kubectl apply -f prometheus/configmap.yaml
+    kubectl apply -f prometheus/deployment.yaml
+    docker pull grafana/grafana:12.1.0
+    minikube image load grafana/grafana:12.1.0 -p food-ordering
+    kubectl apply -f grafana/deployment.yaml
+
+Prometheus scrape target: backend:8080/actuator/prometheus
+Scrape interval: 15 seconds.
+Grafana Prometheus data source: http://prometheus:9090
+
+## Application Access
+
+Run each port-forward command in a separate terminal:
+
+    kubectl port-forward svc/frontend 8081:80 -n food-ordering --address=127.0.0.1
+    kubectl port-forward svc/prometheus 9090:9090 -n food-ordering --address=127.0.0.1
+    kubectl port-forward svc/grafana 3000:3000 -n food-ordering --address=127.0.0.1
+
+- Application: http://127.0.0.1:8081
+- Backend health: http://127.0.0.1:8081/api/health
+- Metrics: http://127.0.0.1:8081/actuator/prometheus
+- Prometheus: http://127.0.0.1:9090
+- Grafana: http://127.0.0.1:3000
+
+## PromQL Queries
+
+HTTP Request Rate:
+
+    sum(rate(http_server_requests_seconds_count[5m]))
+
+Average HTTP requests per second over five minutes.
+
+P95 Response Latency:
+
+    histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))
+
+Estimated 95th percentile response duration in seconds.
+
+HTTP 5xx Error Rate:
+
+    sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+
+HTTP server errors per second.
+
+The dashboard uses or vector(0) as a fallback for absent error series.
+
+## Grafana Dashboard
+
+Title: Food Ordering Application Performance
+
+Panels:
+- HTTP Request Rate
+- P95 Response Latency
+- HTTP 5xx Error Rate
+
+Exported dashboard: grafana/dashboard.json
+
+Import the JSON into Grafana and match its data source UID to the
+configured Prometheus data source.
+
+## Alert Configuration
+
+Name: Food Ordering - High P95 Latency
+Threshold: Above 1 second
+Pending period: 2 minutes
+Evaluation interval: 30 seconds
+Minimum traffic: Above 0.1 requests per second
+
+    histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))
+    and
+    (sum(rate(http_server_requests_seconds_count[5m])) > 0.1)
+
+Exported alert configuration: grafana/alert-rule.json
+
+## Final Verification
+
+    kubectl get deployments,pods,svc,pvc -n food-ordering
+
+- All five deployments ready.
+- All five pods running without restarts.
+- Both persistent volume claims bound.
+- Application health OK.
+- Menu retrieval and demo order verified.
+- Database connectivity verified independently.
+- Prometheus target UP.
+- Grafana health OK.
+- All three mandatory PromQL queries successful.
+- 120 successful HTTP requests generated.
+- Observed request rate: 0.653 requests/second.
+- Observed P95 latency: approximately 6.35 milliseconds.
+- No matching HTTP 5xx error series during testing.
+
+## Limitations
+
+Kube-state-metrics was unavailable, so the conditional backend readiness
+panel was omitted. Backend readiness was verified through kubectl.
+
+Controlled alert firing simulation was not performed due to examination
+time constraints. The actual alert firing state was not demonstrated.
+
+Prometheus metric storage is temporary.
+Demo orders follow the starter application's demo response behavior.
+Localhost access requires active port-forwarding.
+Default Grafana credentials must be changed before external exposure.
+
+## Repository
+
+https://github.com/Deepak-Joshii/SSED-ESE-Set-B
